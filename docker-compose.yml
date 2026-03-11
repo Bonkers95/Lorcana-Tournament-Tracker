@@ -1,0 +1,44 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: lorcana_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lorcana
+      POSTGRES_PASSWORD: lorcana
+      POSTGRES_DB: lorcana
+    volumes:
+      - /volume1/docker/lorcana-tracker/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lorcana -d lorcana"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: /volume1/docker/lorcana-tracker/backend
+      dockerfile: Dockerfile
+    container_name: lorcana_backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql+psycopg://lorcana:lorcana@db:5432/lorcana
+      CORS_ORIGINS: http://localhost:3010,http://frontend:5173,http://127.0.0.1:3010
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8010:8010"
+
+  frontend:
+    build:
+      context: /volume1/docker/lorcana-tracker/frontend
+      dockerfile: Dockerfile
+    container_name: lorcana_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3010:3010"
